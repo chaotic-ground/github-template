@@ -2,7 +2,7 @@
 name: Updatecli
 
 # The version pins no package manager sees; Dependabot has the rest.
-# A pull request opened with GITHUB_TOKEN starts no workflows: close and reopen one to run CI.
+# The chaotic-pr-bot app token opens the pull requests: GITHUB_TOKEN ones would start no checks.
 
 on:
   schedule:
@@ -16,9 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        with:
+          client-id: ${{ vars.CHAOTIC_PR_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.CHAOTIC_PR_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -29,4 +37,4 @@ jobs:
 
       - run: updatecli pipeline apply --config updatecli/updatecli.d
         env:
-          UPDATECLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATECLI_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

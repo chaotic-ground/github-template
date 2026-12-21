@@ -16,7 +16,9 @@ Use at your own risk.
   [terraform-github-chaotic-repository](https://github.com/chaotic-ground/terraform-github-chaotic-repository)
 - `automerge.yml`: auto-merge for Dependabot patch and minor updates
 - Dependabot for actions, uv and `.tf`; updatecli for the tool versions in
-  `.tool-versions`
+  `.tool-versions`, opening its pull requests as the org's `chaotic-pr-bot`
+  app so that their checks run (a release-please workflow should use the
+  same token)
 
 Language tooling, tests and releases are left to each repository.
 
