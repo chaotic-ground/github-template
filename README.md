@@ -23,12 +23,13 @@ Language tooling, tests and releases are left to each repository.
 ## Starting a new repository
 
 A name-only [repository request](https://github.com/chaotic-ground/chaotic-ground-rules/issues/new?template=request.yml)
-creates the repository from this template and does steps 1 and 2 for you.
+creates the repository from this template and does steps 1 and 2 for you, except the description.
 
 1. Replace `github-template` with the new repository's name everywhere.
-2. In `.tf/repository.tf`, remove `is_template` and write the description.
+2. Delete `.tf/ruleset-import.tf`, which imports this template's own ruleset.
+   In `.tf/repository.tf`, remove `is_template` and write the description.
 3. Rewrite this README.
 4. Add the repository's own lint and test jobs, list them in
    `required_checks`, and add its files to the `repository-only` paths.
 5. Run `tofu apply` in `.tf/` with your own token, then add an import block
-   for the ruleset it created (`<name>:<ruleset id>`).
+   for the ruleset it created (`<name>:<ruleset id>`) in `.tf/ruleset-import.tf`.
