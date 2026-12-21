@@ -1,5 +1,5 @@
 module "repo" {
-  source = "git::https://github.com/chaotic-ground/terraform-github-chaotic-repository?ref=v1.0.0"
+  source = "git::https://github.com/chaotic-ground/terraform-github-chaotic-repository?ref=v1.0.1"
 
   name        = "github-template"
   description = "Template with the shared CI set for new chaotic-ground repositories"
