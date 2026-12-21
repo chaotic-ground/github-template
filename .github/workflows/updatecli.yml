@@ -2,8 +2,7 @@
 name: Updatecli
 
 # The version pins no package manager sees; Dependabot has the rest.
-# Pull requests are opened with the chaotic-pr-bot app token: one opened with GITHUB_TOKEN starts no
-# workflows, so its required checks never run.
+# The chaotic-pr-bot app token opens the pull requests: GITHUB_TOKEN ones would start no checks.
 
 on:
   schedule:
