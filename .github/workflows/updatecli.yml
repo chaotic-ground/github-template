@@ -17,9 +17,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       actions: write
-      checks: read
       contents: write
       pull-requests: write
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -27,26 +27,32 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c dispatch-trial-2
-          git commit --allow-empty -m 'build(deps): dispatch trial'
-          gh auth setup-git
-          git push -f origin dispatch-trial-2
-          gh pr create --draft --base main --head dispatch-trial-2 \
-            --title 'build(deps): dispatch trial' --body 'Temporary trial, to be closed.'
-
-      - env:
-          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WORKFLOWS: lint.yml semantic-pull-request.yml
         run: |
           gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '
             .[] | select(.user.login == "github-actions[bot]" and .head.repo.full_name == env.GH_REPO)
             | [.head.ref, .head.sha] | @tsv' > prs.tsv
           while IFS=$'\t' read -r ref sha; do
-            runs="$(gh api "repos/$GH_REPO/commits/$sha/check-runs" --jq .total_count)"
-            [ "$runs" -eq 0 ] || continue
-            gh workflow run lint.yml --ref "$ref"
-            gh workflow run semantic-pull-request.yml --ref "$ref"
+            started="$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" \
+              --jq '[.workflow_runs[] | select(.conclusion != "action_required")] | length')"
+            [ "$started" -eq 0 ] || continue
+            for workflow in $WORKFLOWS; do
+              since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              gh workflow run "$workflow" --ref "$ref"
+              id=
+              until [ -n "$id" ]; do
+                sleep 3
+                id="$(gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?event=workflow_dispatch&head_sha=$sha&created=>=$since" \
+                  --jq '.workflow_runs[0].id // empty')"
+              done
+              gh run watch "$id" --interval 5 > /dev/null
+              gh api "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" --jq '
+                .jobs[] | [.name, .html_url,
+                  (if .conclusion == "success" or .conclusion == "skipped" then "success" else "failure" end)]
+                | @tsv' |
+                while IFS=$'\t' read -r name url state; do
+                  gh api "repos/$GH_REPO/statuses/$sha" -f context="$name" -f target_url="$url" -f state="$state" --silent
+                done
+            done
           done < prs.tsv
