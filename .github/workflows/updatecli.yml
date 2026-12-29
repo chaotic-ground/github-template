@@ -2,7 +2,7 @@
 name: Updatecli
 
 # The version pins no package manager sees; Dependabot has the rest.
-# A pull request opened with GITHUB_TOKEN starts no workflows: close and reopen one to run CI.
+# Checks on these pull requests wait for approval: the last step dispatches them and copies the results.
 
 on:
   schedule:
@@ -16,8 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: write
       contents: write
       pull-requests: write
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -30,3 +32,37 @@ jobs:
       - run: updatecli pipeline apply --config updatecli/updatecli.d
         env:
           UPDATECLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOWS: lint.yml semantic-pull-request.yml
+        run: |
+          gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '
+            .[] | select(.user.login == "github-actions[bot]" and .head.repo.full_name == env.GH_REPO)
+            | [.head.ref, .head.sha] | @tsv' > prs.tsv
+          while IFS=$'\t' read -r ref sha; do
+            started="$(gh api "repos/$GH_REPO/actions/runs?event=pull_request&head_sha=$sha" \
+              --jq '[.workflow_runs[] | select(.conclusion != "action_required")] | length')"
+            [ "$started" -eq 0 ] || continue
+            for workflow in $WORKFLOWS; do
+              since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              gh workflow run "$workflow" --ref "$ref"
+              id=
+              until [ -n "$id" ]; do
+                sleep 3
+                query="event=workflow_dispatch&head_sha=$sha&created=>=$since"
+                id="$(gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?$query" \
+                  --jq '.workflow_runs[0].id // empty')"
+              done
+              gh run watch "$id" --interval 5 > /dev/null
+              gh api "repos/$GH_REPO/actions/runs/$id/jobs?per_page=100" --jq '
+                .jobs[] | [.name, .html_url,
+                  (if .conclusion == "success" or .conclusion == "skipped" then "success" else "failure" end)]
+                | @tsv' |
+                while IFS=$'\t' read -r name url state; do
+                  gh api "repos/$GH_REPO/statuses/$sha" --silent \
+                    -f context="$name" -f target_url="$url" -f state="$state"
+                done
+            done
+          done < prs.tsv
