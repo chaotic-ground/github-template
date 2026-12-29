@@ -51,7 +51,8 @@ jobs:
               id=
               until [ -n "$id" ]; do
                 sleep 3
-                id="$(gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?event=workflow_dispatch&head_sha=$sha&created=>=$since" \
+                query="event=workflow_dispatch&head_sha=$sha&created=>=$since"
+                id="$(gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?$query" \
                   --jq '.workflow_runs[0].id // empty')"
               done
               gh run watch "$id" --interval 5 > /dev/null
@@ -60,7 +61,8 @@ jobs:
                   (if .conclusion == "success" or .conclusion == "skipped" then "success" else "failure" end)]
                 | @tsv' |
                 while IFS=$'\t' read -r name url state; do
-                  gh api "repos/$GH_REPO/statuses/$sha" -f context="$name" -f target_url="$url" -f state="$state" --silent
+                  gh api "repos/$GH_REPO/statuses/$sha" --silent \
+                    -f context="$name" -f target_url="$url" -f state="$state"
                 done
             done
           done < prs.tsv
