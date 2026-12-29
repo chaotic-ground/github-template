@@ -22,19 +22,19 @@ concurrency:
 
 jobs:
   semantic-pull-request:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       pull-requests: write
     steps:
-      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5  # v6.1.4
+      - if: github.event_name == 'pull_request'
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5  # v6.1.4
         id: lint_pr_title
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - if: >-
-          always() && steps.lint_pr_title.outputs.error_message != null
+          github.event_name == 'pull_request' && always() && steps.lint_pr_title.outputs.error_message != null
           && github.event.pull_request.head.repo.full_name == github.repository
         uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe  # v4.0.2
         with:
@@ -49,7 +49,7 @@ jobs:
             ```
 
       - if: >-
-          steps.lint_pr_title.outputs.error_message == null
+          github.event_name == 'pull_request' && steps.lint_pr_title.outputs.error_message == null
           && github.event.pull_request.head.repo.full_name == github.repository
         uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe  # v4.0.2
         with:
@@ -58,13 +58,13 @@ jobs:
 
   # A repository-only change must not be feat or fix: release-please would list it and bump the version.
   repository-only:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       pull-requests: read
     steps:
-      - uses: chaotic-ground/repository-only-action@2a3cb3c255bac49452e21e09863137373e046d03  # v1.0.0
+      - if: github.event_name == 'pull_request'
+        uses: chaotic-ground/repository-only-action@2a3cb3c255bac49452e21e09863137373e046d03  # v1.0.0
         with:
           paths: |
             *.md

@@ -30,11 +30,11 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c dispatch-trial
+          git switch -c dispatch-trial-2
           git commit --allow-empty -m 'build(deps): dispatch trial'
           gh auth setup-git
-          git push -f origin dispatch-trial
-          gh pr create --draft --base main --head dispatch-trial \
+          git push -f origin dispatch-trial-2
+          gh pr create --draft --base main --head dispatch-trial-2 \
             --title 'build(deps): dispatch trial' --body 'Temporary trial, to be closed.'
 
       - env:
