@@ -25,13 +25,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: updatecli/updatecli-action@46914499113c0dc093e64a1b77dd6b6b6141dedc  # v3.14.0
-        with:
-          version: v0.120.1
-
-      - run: updatecli pipeline apply --config updatecli/updatecli.d
-        env:
-          UPDATECLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c dispatch-trial
+          git commit --allow-empty -m 'build(deps): dispatch trial'
+          gh auth setup-git
+          git push -f origin dispatch-trial
+          gh pr create --draft --base main --head dispatch-trial \
+            --title 'build(deps): dispatch trial' --body 'Temporary trial, to be closed.'
 
       - env:
           GH_TOKEN: ${{ github.token }}
