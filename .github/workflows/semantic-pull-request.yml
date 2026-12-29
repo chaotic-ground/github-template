@@ -11,6 +11,7 @@ on:
       - reopened
     branches:
       - main
+  workflow_dispatch:
 
 permissions: {}
 
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   semantic-pull-request:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -56,6 +58,7 @@ jobs:
 
   # A repository-only change must not be feat or fix: release-please would list it and bump the version.
   repository-only:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
